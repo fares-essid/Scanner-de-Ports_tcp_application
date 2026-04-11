@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		},
+		{
+			"name": "Scanner-de-Ports_tcp_application",
+			"path": "."
+		}
+	],
+	"settings": {}
+}

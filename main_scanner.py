@@ -1,47 +1,75 @@
-import socket 
+import socket
 import threading
 from queue import Queue
 import time
 
-socket.setdefaulttimeout(1)
-print_lock=threading.Lock() #so it doesn't print out of order
-thread=Queue()
+socket.setdefaulttimeout(0.7)
+
+print_lock = threading.Lock()
+q = Queue()
 
 
-def portscan(host,port):
-    s=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
-    try :
-        connection =s.connect_ex((host,port))
-        with print_lock:
-            print(f'{port} port is open')
-        connection.close()
+def get_service(port):
+    try:
+        return socket.getservbyport(port)
     except:
-        print(f'{port} port is closed')
+        return "unknown"
+
+
+def portscan(host, port):
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        result = s.connect_ex((host, port))
+
+        if result == 0:
+            service = get_service(port)
+            with print_lock:
+                print(f"[OPEN] {port} → {service}")
+
+        s.close()
+
+    except:
         pass
 
-def thread(h):
-    port_to_scan=thread.get()
-    portscan(h,port_to_scan)
-    thread.task_done()
+
+def worker(host):
+    while True:
+        port = q.get()
+        if port is None:
+            break
+
+        portscan(host, port)
+        q.task_done()
 
 
 def main():
-    target=input('enter the ip of the target os hostname ')
-    host=socket.gethostbyname(target)
-    amount_of_threads=input('enter the amount of thread recommended 200')
-    number_ports = input('enter the amount of port you want to scan')
-    startime=time.time()
+    target = input("Enter target IP or hostname: ")
+    host = socket.gethostbyname(target)
 
-    for port in range(int(number_ports)):
-        t=threading.Thread(target=thread ,args=(host,),daemon=True)
+    num_threads = int(input("Enter number of threads (e.g. 100–200): "))
+    number_ports = int(input("Enter number of ports to scan: "))
+
+    start = time.time()
+
+
+    threads = []
+    for _ in range(num_threads):
+        t = threading.Thread(target=worker, args=(host,), daemon=True)
         t.start()
-    
-    for ports in range(1,int(number_ports)):
-        thread.put(ports)
+        threads.append(t)
 
-    thread.join()
-    total_run_time=float('%0.2f'%(time.time()-startime))
-    print(f'total run time is {total_run_time}')
+    for port in range(1, number_ports + 1):
+        q.put(port)
+    q.join()
+
+    for _ in range(num_threads):
+        q.put(None)
+
+    for t in threads:
+        t.join()
+
+    print(f"Scan completed in {time.time() - start:.2f} seconds")
+
 
 if __name__ == "__main__":
     main()
